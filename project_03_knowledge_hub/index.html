@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Help Desk — Knowledge Hub</title>
+  <link rel="stylesheet" href="../assets_styles.css" />
+  <style>
+    .searchbar { display: flex; gap: 10px; margin: 16px 0 8px; }
+    .article-card { cursor: pointer; transition: border-color 0.15s ease; }
+    .article-card:hover { border-color: #9BB7A4; }
+    .vote-row { display: flex; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../project_03_knowledge_hub/index.html">
+        <span class="brand-mark">H</span>
+        <span>Help Notes</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../project_01_service_portal/index.html">01 Service Portal</a>
+        <a href="../project_02_event_operations/index.html">02 Event Ops</a>
+        <a class="active" href="../project_03_knowledge_hub/index.html">03 Knowledge Hub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="eyebrow" style="background: var(--butter); color: var(--butter-ink);">Project 03 · Knowledge Hub</span>
+      <h1>Clear answers before anyone opens a ticket.</h1>
+      <p class="lead">Searchable guides, topic filters, article reader drawer, and helpfulness feedback with live tallying.</p>
+      <div class="searchbar">
+        <input id="searchInput" type="search" placeholder="Search billing, exports, SSO, webhooks..." aria-label="Search articles" />
+      </div>
+      <div class="chips" id="topicChips">
+        <button class="chip active" data-topic="all">All topics</button>
+        <button class="chip" data-topic="Billing">Billing</button>
+        <button class="chip" data-topic="Account">Account</button>
+        <button class="chip" data-topic="Data">Data</button>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div id="articleList" style="display:grid; gap:14px; align-content:start;"></div>
+      <aside class="card" id="readerPane" style="align-self:start;">
+        <span class="pill sage" id="readerTopic">Guide</span>
+        <h2 id="readerTitle" style="margin:10px 0 8px; font-size:22px;">Select an article</h2>
+        <p id="readerBody" style="margin:0; color:var(--muted);"></p>
+        <div class="vote-row">
+          <button class="btn ghost" id="helpfulBtn" type="button">Helpful (<span id="helpfulCount">0</span>)</button>
+          <button class="btn ghost" id="needsWorkBtn" type="button">Needs edit (<span id="editCount">0</span>)</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>Arrowstack Web Dev Internship · Project 3 (Capstone)</span>
+    <span>Instant client-side search · Feedback persisted locally</span>
+  </footer>
+
+  <script>
+    const ARTICLES = [
+      { id: "a1", topic: "Billing", pill: "peach", title: "Prorated seat upgrades & invoices", summary: "How mid-cycle plan changes are calculated and downloaded.", body: "Upgrades apply immediately and bill only the remaining days in your billing period. PDF invoices are available under Settings -> Billing -> History within 5 minutes of payment." },
+      { id: "a2", topic: "Data", pill: "sage", title: "Exporting clean CSVs without formula issues", summary: "Prevent leading zeros and date shifts in spreadsheets.", body: "Choose UTF-8 CSV when exporting reports. If Excel alters dates, open a blank workbook and use Data -> From Text/CSV so column types remain explicit." },
+      { id: "a3", topic: "Account", pill: "sky", title: "Recovering access after SSO rotation", summary: "Checklist for workspace owners during identity updates.", body: "Keep at least one backup owner session active until SAML metadata is verified. Revoked sessions sign out within two minutes." }
+    ];
+
+    const VOTE_KEY = "help_votes_v1";
+    let votes = (() => {
+      try { return JSON.parse(localStorage.getItem(VOTE_KEY)) || { a1: [12, 1], a2: [19, 0], a3: [7, 2] }; }
+      catch { return { a1: [12, 1], a2: [19, 0], a3: [7, 2] }; }
+    })();
+
+    let activeTopic = "all";
+    let selectedId = ARTICLES[0].id;
+
+    function renderArticles() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filtered = ARTICLES.filter(a => {
+        const matchTopic = activeTopic === "all" || a.topic === activeTopic;
+        const matchQuery = !q || (a.title + " " + a.summary + " " + a.body).toLowerCase().includes(q);
+        return matchTopic && matchQuery;
+      });
+      const el = document.getElementById("articleList");
+      if (!filtered.length) {
+        el.innerHTML = `<div class="card" style="color:var(--muted);">No matching guides. Try another keyword.</div>`;
+        return;
+      }
+      el.innerHTML = filtered.map(a => `
+        <article class="card article-card" data-id="${a.id}" tabindex="0">
+          <span class="pill ${a.pill}">${a.topic}</span>
+          <h3 style="margin:10px 0 4px; font-size:17px;">${a.title}</h3>
+          <p style="margin:0; color:var(--muted); font-size:14px;">${a.summary}</p>
+        </article>
+      `).join("");
+      el.querySelectorAll("[data-id]").forEach(card => {
+        const open = () => { selectedId = card.dataset.id; renderReader(); };
+        card.addEventListener("click", open);
+        card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      });
+    }
+
+    function renderReader() {
+      const art = ARTICLES.find(a => a.id === selectedId) || ARTICLES[0];
+      const v = votes[art.id] || [0, 0];
+      document.getElementById("readerTopic").textContent = art.topic;
+      document.getElementById("readerTopic").className = "pill " + art.pill;
+      document.getElementById("readerTitle").textContent = art.title;
+      document.getElementById("readerBody").textContent = art.body;
+      document.getElementById("helpfulCount").textContent = v[0];
+      document.getElementById("editCount").textContent = v[1];
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderArticles);
+    document.getElementById("topicChips").addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (!b) return;
+      document.querySelectorAll("#topicChips .chip").forEach(c => c.classList.remove("active"));
+      b.classList.add("active");
+      activeTopic = b.dataset.topic;
+      renderArticles();
+    });
+
+    document.getElementById("helpfulBtn").addEventListener("click", () => {
+      votes[selectedId][0] += 1;
+      localStorage.setItem(VOTE_KEY, JSON.stringify(votes));
+      renderReader();
+    });
+    document.getElementById("needsWorkBtn").addEventListener("click", () => {
+      votes[selectedId][1] += 1;
+      localStorage.setItem(VOTE_KEY, JSON.stringify(votes));
+      renderReader();
+    });
+
+    renderArticles();
+    renderReader();
+  </script>
+</body>
+</html>
